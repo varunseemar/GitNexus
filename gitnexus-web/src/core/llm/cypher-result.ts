@@ -19,21 +19,28 @@ export const shortenValue = (field: string, value: string, textLimit: number): s
 
 const formatRow = (cells: string[]): string => `| ${cells.join(' | ')} |`;
 
-/**
- * Formats the first rows that fit into one answer. When the first row does not fit on its
- * own, its long cells are cut, so that every column is still there.
- */
+/** Cuts the longest cells of a row until it fits. Shorter cells stay whole. */
+const fitCells = (cells: string[]): string[] => {
+  const fitted = [...cells];
+  let space = MAX_RESULT_LENGTH - formatRow(cells.map(() => '')).length;
+  // Short cells come first, so the long ones share the space that is left.
+  const order = cells.map((_, index) => index).sort((a, b) => cells[a].length - cells[b].length);
+  order.forEach((index, done) => {
+    fitted[index] = cut(cells[index], Math.floor(space / (cells.length - done)));
+    space -= fitted[index].length;
+  });
+  return fitted;
+};
+
+/** Formats the first rows that fit into one answer. A first row that is too long is shortened. */
 export const fitRows = (rows: string[][]): string[] => {
   const lines: string[] = [];
   let length = 0;
   for (const cells of rows) {
     let line = formatRow(cells);
-    if (lines.length === 0 && line.length > MAX_RESULT_LENGTH) {
-      // Leaves space for the separators between the cells.
-      const cellLimit = Math.floor(MAX_RESULT_LENGTH / cells.length) - 4;
-      line = formatRow(cells.map((cell) => cut(cell, cellLimit)));
-    }
-    length += line.length;
+    if (lines.length === 0 && line.length > MAX_RESULT_LENGTH) line = formatRow(fitCells(cells));
+    // The caller puts a line break between the rows.
+    length += line.length + (lines.length > 0 ? 1 : 0);
     if (length > MAX_RESULT_LENGTH) break;
     lines.push(line);
   }

@@ -32,6 +32,12 @@ describe('cypher tool columns', () => {
     },
   );
 
+  it('keeps a long path with characters that are escaped', async () => {
+    const value = `src/${'\\'.repeat(3_000)}|a.ts`;
+
+    expect(await cypher({ 'n.filePath': value })).toContain(`| src/${'\\'.repeat(6_000)}\\|a.ts |`);
+  });
+
   it('still cuts other text after 60 characters', async () => {
     const content = `export function resolve() { return 1; } ${'// more '.repeat(20)}`;
 

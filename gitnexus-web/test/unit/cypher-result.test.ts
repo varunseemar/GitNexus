@@ -29,7 +29,7 @@ describe('shortenValue', () => {
 });
 
 describe('fitRows', () => {
-  const row = ['x'.repeat(MAX_RESULT_LENGTH / 4 - 4)];
+  const row = ['x'.repeat(MAX_RESULT_LENGTH / 4 - 5)];
 
   it('formats the cells as a table row', () => {
     expect(fitRows([['save', '', '3']])).toEqual(['| save |  | 3 |']);
@@ -38,6 +38,7 @@ describe('fitRows', () => {
   it('keeps the rows that fit', () => {
     expect(fitRows([])).toEqual([]);
     expect(fitRows([row, row, row, row])).toHaveLength(4);
+    expect(fitRows([row, row, row, row]).join('\n').length).toBeLessThanOrEqual(MAX_RESULT_LENGTH);
     expect(fitRows([row, row, row, row, ['y']])).toHaveLength(4);
   });
 
@@ -47,5 +48,19 @@ describe('fitRows', () => {
 
     expect(first).toMatch(/^\| x+\.\.\. \| save \| x+\.\.\. \| 42 \|$/);
     expect(first.length).toBeLessThanOrEqual(MAX_RESULT_LENGTH);
+  });
+
+  it('cuts only the cells that take more than their share', () => {
+    const path = `src/${'nested/'.repeat(580)}service.ts`;
+    const [first] = fitRows([['x'.repeat(MAX_RESULT_LENGTH), path, ...Array(8).fill('1')]]);
+
+    expect(first).toContain(`... | ${path} | 1 |`);
+    expect(first).toHaveLength(MAX_RESULT_LENGTH);
+  });
+
+  it('counts the line breaks between the rows', () => {
+    const full = ['x'.repeat(MAX_RESULT_LENGTH / 4 - 4)];
+
+    expect(fitRows([full, full, full, full])).toHaveLength(3);
   });
 });

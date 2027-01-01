@@ -365,8 +365,8 @@ export const createGraphRAGTools = (backend: GraphRAGBackend) => {
                 // backslashes FIRST so the subsequent pipe escape isn't
                 // unescaped by a trailing backslash (CodeQL
                 // js/incomplete-sanitization).
-                const str = String(val).replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
-                return shortenValue(col, str, 60);
+                const str = shortenValue(col, String(val), 60);
+                return str.replace(/\\/g, '\\\\').replace(/\|/g, '\\|');
               });
               return values;
             }),
