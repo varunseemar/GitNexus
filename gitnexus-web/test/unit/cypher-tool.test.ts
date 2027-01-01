@@ -48,12 +48,15 @@ describe('cypher tool result size', () => {
   it('also cuts source code without spaces', async () => {
     const output = await cypher([{ f: { ...file, content: 'x'.repeat(100_000) } }]);
 
+    expect(output).toContain(`"content":"${'x'.repeat(197)}..."`);
     expect(output.length).toBeLessThan(1_500);
   });
 
   it('shortens source code that is collected into a list', async () => {
     const output = await cypher([{ 'collect(f.content)': [file.content, file.content] }]);
+    const shortened = `${file.content.slice(0, 197)}...`;
 
+    expect(output).toContain(`| ${JSON.stringify([shortened, shortened])} |`);
     expect(output.length).toBeLessThan(600);
   });
 
