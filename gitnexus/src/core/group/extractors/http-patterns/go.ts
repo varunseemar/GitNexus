@@ -942,7 +942,7 @@ const HTTP_CLIENT_PATTERNS = compilePatterns({
   ],
 } satisfies LanguagePatterns<Record<string, never>>);
 
-const HTTP_METHOD_CONSTANT = /^http\.Method(Get|Head|Post|Put|Patch|Delete|Connect|Options|Trace)$/;
+const HTTP_METHOD_CONSTANT = /^Method(Get|Head|Post|Put|Patch|Delete|Connect|Options|Trace)$/;
 
 // ─── Consumer: net/http `http.NewRequest("METHOD", "/path", ...)` ────
 // Also `http.NewRequestWithContext(ctx, "METHOD", "/path", ...)`. scan picks the
@@ -964,13 +964,18 @@ const NEW_REQUEST_PATTERNS = compilePatterns({
   ],
 } satisfies LanguagePatterns<Record<string, never>>);
 
-/** The verb of `"POST"` or of the net/http constant `http.MethodPost`, or null. */
+/**
+ * The verb of `"POST"` or of the net/http constant `http.MethodPost`, or null.
+ * An empty method means GET.
+ */
 function requestMethod(arg: Parser.SyntaxNode | undefined): string | null {
-  const verb =
-    arg?.type === 'selector_expression'
-      ? HTTP_METHOD_CONSTANT.exec(arg.text)?.[1]
-      : stringLiteral(arg);
-  return verb?.toUpperCase() ?? null;
+  if (arg?.type !== 'selector_expression') {
+    const verb = stringLiteral(arg);
+    return verb === '' ? 'GET' : (verb?.toUpperCase() ?? null);
+  }
+  if (arg.childForFieldName('operand')?.text !== 'http') return null;
+  const constant = HTTP_METHOD_CONSTANT.exec(arg.childForFieldName('field')?.text ?? '');
+  return constant?.[1].toUpperCase() ?? null;
 }
 
 // ─── Consumer: resty `client.R().Delete("/path")` ─────────────────────
