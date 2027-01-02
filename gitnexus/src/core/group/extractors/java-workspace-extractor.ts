@@ -390,11 +390,12 @@ function workspaceMemberTypeLookup() {
   };
 }
 
-/** A public Java type has the name of its file. A Kotlin file can declare any types. */
+/** The type names in a file. Only a public Java type has to be named after its file. */
 async function typeNamesOf(file: string): Promise<Set<string>> {
-  if (!file.endsWith('.kt')) return new Set([path.parse(file).name]);
   const content = await fs.readFile(file, 'utf8').catch(() => '');
-  const declarations = content.matchAll(/\b(?:class|interface|object)\s+(\w+)/g);
+  const declarations = content.matchAll(
+    /\b(?:class|interface|object|record|enum(?!\s+class\b))\s+(\w+)/g,
+  );
   return new Set([...declarations].map((match) => match[1]));
 }
 
@@ -453,15 +454,24 @@ async function scanJavaImports(
   // A package often differs from the coordinates: `com.acme:auth-client` can contain `com.acme.auth`.
   // So look for the declared type first. Generated types have no source, for them the name decides.
   async function findProvider(importedName: string): Promise<JavaProjectMeta | undefined> {
-    const topLevelType = /^(?:[^.]+\.)+?[A-Z]\w*(?=\.|$)/.exec(importedName)?.[0];
-    if (topLevelType) {
-      for (const provider of knownPackages.values()) {
-        if (!(await declaresType(provider.repoPath, topLevelType))) continue;
-        // A copy in the importing project itself wins
-        return (await declaresType(repoPath, topLevelType)) ? undefined : provider;
-      }
+    // Every part with a capital letter can be the type. A package can have one too: `com.Acme.auth.Token`
+    const parts = importedName.split('.');
+    const typeNames = parts.flatMap((part, index) =>
+      /^[A-Z]/.test(part) ? [parts.slice(0, index + 1).join('.')] : [],
+    );
+    const declaresAny = async (repo: string) => {
+      for (const name of typeNames) if (await declaresType(repo, name)) return true;
+      return false;
+    };
+
+    let provider = [...knownPackages].find(([base]) => importedName.startsWith(base + '.'))?.[1];
+    for (const candidate of knownPackages.values()) {
+      if (!(await declaresAny(candidate.repoPath))) continue;
+      provider = candidate;
+      break;
     }
-    return [...knownPackages].find(([basePkg]) => importedName.startsWith(basePkg + '.'))?.[1];
+    // A type of the importing project itself wins
+    return provider && !(await declaresAny(repoPath)) ? provider : undefined;
   }
 
   for (const relFile of sourceFiles) {

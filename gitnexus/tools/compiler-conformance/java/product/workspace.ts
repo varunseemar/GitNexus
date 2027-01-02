@@ -716,6 +716,67 @@ dependencies {
     ]);
   });
 
+  it('links a type that is not named after its file', async () => {
+    await writeFile('lib/pom.xml', pomTemplate('com.acme', 'auth-client'));
+    await writeFile(
+      'lib/src/main/java/Models.java',
+      'package com.acme.auth;\nclass Token { static class Claims {} }\nenum Color {}\n',
+    );
+    await writeFile('app/pom.xml', pomTemplate('com.acme', 'app', ['com.acme:auth-client']));
+    await writeFile(
+      'app/src/main/java/A.java',
+      'package com.acme.auth;\nimport com.acme.auth.Token.Claims;\nimport com.acme.auth.Color;\nclass A {}\n',
+    );
+
+    const result = await extractNamed(['lib', 'app']);
+
+    assert.deepEqual(
+      result.links.map((link) => link.contract),
+      ['auth-client::Claims', 'auth-client::Color'],
+    );
+  });
+
+  it('links a package with an uppercase part', async () => {
+    await writeFile('lib/pom.xml', pomTemplate('com.acme', 'auth-client'));
+    await writeFile(
+      'lib/src/main/java/Token.java',
+      'package com.Acme.auth;\npublic class Token {}\n',
+    );
+    await writeFile('app/pom.xml', pomTemplate('com.acme', 'app', ['com.acme:auth-client']));
+    await writeFile(
+      'app/src/main/java/A.java',
+      'package com.acme.app;\nimport com.Acme.auth.Token;\nclass A {}\n',
+    );
+
+    const result = await extractNamed(['lib', 'app']);
+
+    assert.deepEqual(
+      result.links.map((link) => link.contract),
+      ['auth-client::Token'],
+    );
+  });
+
+  it('does not link a type of the importing project in the package of a dependency', async () => {
+    await writeFile('lib/pom.xml', pomTemplate('com.acme', 'auth'));
+    await writeFile('app/pom.xml', pomTemplate('com.acme', 'app', ['com.acme:auth']));
+    await writeFile(
+      'app/src/main/java/Local.java',
+      'package com.acme.auth;\npublic class Local {}\n',
+    );
+    await writeFile(
+      'app/src/main/java/A.java',
+      'package com.acme.app;\nimport com.acme.auth.Local;\nimport com.acme.auth.Generated;\nclass A {}\n',
+    );
+
+    const result = await extractNamed(['lib', 'app']);
+
+    // `Generated` has no source anywhere, so the name of the package decides
+    assert.deepEqual(
+      result.links.map((link) => link.contract),
+      ['auth::Generated'],
+    );
+  });
+
   it('does not link a type that the importing project declares itself', async () => {
     await writeFile('lib/pom.xml', pomTemplate('com.acme', 'commons'));
     await writeFile('app/pom.xml', pomTemplate('com.acme', 'app', ['com.acme:commons']));
